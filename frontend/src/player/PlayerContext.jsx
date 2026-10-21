@@ -58,11 +58,15 @@ export function PlayerProvider({ children }) {
   const [duration, setDuration] = useState(0);
   const [art, setArt] = useState(null);
   const [error, setError] = useState(null);
+  const [volume, setVolumeState] = useState(100);
+  const [muted, setMuted] = useState(false);
 
   const queueRef = useRef([]);
   const indexRef = useRef(-1);
   const shuffleRef = useRef(false);
   const loopRef = useRef(false);
+  const volumeRef = useRef(100);
+  const mutedRef = useRef(false);
   const shuffleOrderRef = useRef([]);
   const shufflePosRef = useRef(0);
 
@@ -100,10 +104,14 @@ export function PlayerProvider({ children }) {
               width: '0',
               playerVars: { autoplay: 0 },
               events: {
-                onReady: (e) => resolve(e.target),
+                onReady: (e) => {
+                  applyVolume(e.target);
+                  resolve(e.target);
+                },
                 onError: (e) => {
                   setIsPlaying(false);
-                  setError(ERROR_MESSAGES[e.data] || GENERIC_ERROR);
+                  // The code is shown so a failure can be looked up / reported.
+                  setError(`${ERROR_MESSAGES[e.data] || GENERIC_ERROR} (YouTube error ${e.data})`);
                 },
                 onStateChange: (e) => {
                   const { PLAYING, ENDED } = window.YT.PlayerState;
@@ -252,6 +260,37 @@ export function PlayerProvider({ children }) {
     else player.playVideo();
   };
 
+  // Pauses and rewinds to the start, keeping the queue (unlike stop()).
+  const stopPlayback = () => {
+    const player = playerRef.current;
+    if (!player?.pauseVideo) return;
+    player.pauseVideo();
+    player.seekTo(0, true);
+    setCurrentTime(0);
+  };
+
+  const applyVolume = (player = playerRef.current) => {
+    if (!player?.setVolume) return;
+    player.setVolume(volumeRef.current);
+    if (mutedRef.current) player.mute();
+    else player.unMute();
+  };
+
+  // 0–100. Moving the slider also unmutes, like most media players.
+  const setVolume = (level) => {
+    volumeRef.current = Math.max(0, Math.min(100, Math.round(level)));
+    mutedRef.current = false;
+    setVolumeState(volumeRef.current);
+    setMuted(false);
+    applyVolume();
+  };
+
+  const toggleMute = () => {
+    mutedRef.current = !mutedRef.current;
+    setMuted(mutedRef.current);
+    applyVolume();
+  };
+
   const seekTo = (fraction) => {
     const player = playerRef.current;
     if (!player?.getDuration) return;
@@ -322,6 +361,8 @@ export function PlayerProvider({ children }) {
     duration,
     art,
     error,
+    volume,
+    muted,
     playQueue,
     playIndex,
     syncQueue,
@@ -331,6 +372,9 @@ export function PlayerProvider({ children }) {
     next: () => step(1),
     prev: () => step(-1),
     seekTo,
+    stopPlayback,
+    setVolume,
+    toggleMute,
     toggleShuffle,
     toggleLoop,
   };

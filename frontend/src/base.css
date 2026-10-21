@@ -1,0 +1,23 @@
+/* Rules every design needs, whatever it looks like. Each design's own
+   stylesheet (designs/<name>/<name>.css) is loaded on top of this one. */
+
+/* The hidden YouTube player that actually makes the sound. */
+.yt-host {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* While someone is driving the app with a controller or the arrow keys,
+   the mouse is switched off (see gamepad.js) so a cursor resting on one
+   button can't show a hover highlight next to the real selection. */
+body.pad-nav #root {
+  pointer-events: none;
+}
+
+body.pad-nav {
+  cursor: none;
+}

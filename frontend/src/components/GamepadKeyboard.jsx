@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { registerGamepadActions } from '../gamepad.js';
+import { MODAL_PRIORITY, registerGamepadActions } from '../gamepad.js';
 
 // Y cycles through these in order, wrapping back to the start.
 const PAGES = ['letters', 'symbols'];
@@ -53,22 +53,46 @@ function GamepadKeyboard() {
     });
   }, []);
 
+  // The text typed so far, kept in a ref too so the controller handlers
+  // (registered once per opening) always see the latest.
+  const valueRef = useRef('');
+  valueRef.current = value;
+
   const close = () => {
     target?.focus();
     setTarget(null);
   };
 
-  // X/Y/B only mean caps/symbols-page/close while the keyboard is actually
-  // open — registering them only in this effect (torn down when `target`
-  // goes back to null) means whatever B meant before the keyboard opened
-  // is restored automatically afterward.
+  const commit = (next) => {
+    setValue(next);
+    setNativeValue(target, next);
+  };
+
+  // Done, then submit the form the field belongs to (if any), so a search
+  // or save doesn't need a trip down to its button.
+  const submit = () => {
+    const form = target?.form;
+    close();
+    if (form) form.requestSubmit();
+  };
+
+  // While the keyboard is open the controller's buttons are all its own:
+  // X caps, Y symbols, LB backspace, RB space, Start submit, B done. It
+  // registers as a modal layer, so nothing underneath (App's Back, the
+  // player's skip on LB/RB) can fire until it closes.
   useEffect(() => {
     if (!target) return undefined;
-    return registerGamepadActions({
-      onX: () => setCaps((c) => !c),
-      onY: () => setPage((p) => PAGES[(PAGES.indexOf(p) + 1) % PAGES.length]),
-      onBack: close,
-    });
+    return registerGamepadActions(
+      {
+        onX: () => setCaps((c) => !c),
+        onY: () => setPage((p) => PAGES[(PAGES.indexOf(p) + 1) % PAGES.length]),
+        onPrev: () => commit(valueRef.current.slice(0, -1)),
+        onNext: () => commit(valueRef.current + ' '),
+        onStart: submit,
+        onBack: close,
+      },
+      { priority: MODAL_PRIORITY }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target]);
 
@@ -77,11 +101,6 @@ function GamepadKeyboard() {
   }, [target, page]);
 
   if (!target) return null;
-
-  const commit = (next) => {
-    setValue(next);
-    setNativeValue(target, next);
-  };
 
   const pressKey = (key) => {
     const toInsert = page === 'letters' ? (caps ? key.toUpperCase() : key.toLowerCase()) : key;
@@ -133,6 +152,9 @@ function GamepadKeyboard() {
         <div className="vkbd-hints">
           <span><b>X</b> {caps ? 'Caps: ON' : 'Caps'}</span>
           <span><b>Y</b> {NEXT_PAGE_LABEL[page]}</span>
+          <span><b>LB</b> ⌫</span>
+          <span><b>RB</b> Space</span>
+          {target.form && <span><b>Start</b> Submit</span>}
           <span><b>B</b> Done</span>
         </div>
       </div>

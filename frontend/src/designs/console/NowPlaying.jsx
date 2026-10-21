@@ -1,7 +1,7 @@
-import Marquee from './Marquee.jsx';
-import Visualizer from './Visualizer.jsx';
-import { formatTime, usePlayer } from './PlayerContext.jsx';
-import { useTheme } from '../ThemeContext.jsx';
+import Marquee from '../../player/Marquee.jsx';
+import Visualizer from '../../player/Visualizer.jsx';
+import { formatTime, usePlayer } from '../../player/PlayerContext.jsx';
+import { useTheme } from '../../ThemeContext.jsx';
 
 // The full-screen "Now Playing" view: album art, scrolling title, a
 // visualizer and the transport — what a pocket mp3 player shows while a

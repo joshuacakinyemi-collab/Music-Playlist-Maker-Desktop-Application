@@ -53,6 +53,8 @@ const loadSavedTheme = () => {
     accentIndex: accent === CUSTOM || ACCENTS[accent] ? accent : 4, // default blue
     customColor: isHex(saved.themeCustomColor) ? saved.themeCustomColor : DEFAULT_CUSTOM,
     tintArt: saved.themeTintArt !== false, // default on
+    // An id from designs/index.js; App falls back to the default if unknown.
+    playerDesign: typeof saved.playerDesign === 'string' ? saved.playerDesign : 'console',
   };
 };
 
@@ -66,6 +68,7 @@ export function ThemeProvider({ children }) {
   const [accentIndex, setAccentIndex] = useState(initialTheme.accentIndex);
   const [customColor, setCustomColorState] = useState(initialTheme.customColor);
   const [tintArt, setTintArt] = useState(initialTheme.tintArt);
+  const [playerDesign, setPlayerDesignState] = useState(initialTheme.playerDesign);
   const saveTimerRef = useRef(null);
 
   const accent = accentIndex === CUSTOM ? accentFromHex(customColor) : ACCENTS[accentIndex];
@@ -108,6 +111,11 @@ export function ThemeProvider({ children }) {
     saveTheme({ themeTintArt: next });
   };
 
+  const setPlayerDesign = (id) => {
+    setPlayerDesignState(id);
+    saveTheme({ playerDesign: id });
+  };
+
   return (
     <ThemeContext.Provider
       value={{
@@ -121,6 +129,8 @@ export function ThemeProvider({ children }) {
         setCustomColor,
         tintArt,
         toggleTintArt,
+        playerDesign,
+        setPlayerDesign,
         accent,
       }}
     >

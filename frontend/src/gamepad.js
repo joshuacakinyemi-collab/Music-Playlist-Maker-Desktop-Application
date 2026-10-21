@@ -26,26 +26,40 @@ const STICK_DEADZONE = 0.5;
 const REPEAT_DELAY_MS = 400;
 const REPEAT_RATE_MS = 150;
 
-// The currently-visible screen registers the actions it supports — e.g.
-// the music player registers onX/onNext/onPrev while it's mounted, the
-// on-screen keyboard registers onX/onY/onBack only while it's open, and
-// App registers onBack/onStart since it always owns that navigation
-// state. Whatever isn't registered right now is simply a no-op.
+// Whatever's on screen registers the actions it supports — the music
+// player registers onX/onNext/onPrev, App registers onBack/onStart, and
+// the on-screen keyboard registers its own onX/onY/onBack/... while it's
+// open. Whatever isn't registered right now is simply a no-op.
 //
-// registerGamepadActions snapshots whatever was previously in each key it
-// touches and restores it on unregister, rather than clearing to null —
-// so when the keyboard (opened on top of, say, Settings) closes, B goes
-// back to whatever it meant before the keyboard took it over, instead of
-// going dead.
-const actions = {
-  onBack: null,
-  onStart: null,
-  onX: null,
-  onY: null,
-  onNext: null,
-  onPrev: null,
-  onActivateInput: null,
-};
+// Each registration is a layer. A button runs the handler from the
+// highest-priority layer that has one (newest wins a tie), and
+// unregistering just removes that layer. So the keyboard (a modal, high
+// priority) keeps B even if App re-registers underneath it, and whatever B
+// meant before comes back on its own once the keyboard closes.
+export const MODAL_PRIORITY = 10;
+
+const layers = [];
+let layerSeq = 0;
+
+export function registerGamepadActions(handlers, { priority = 0 } = {}) {
+  const layer = { handlers, priority, seq: ++layerSeq };
+  layers.push(layer);
+  return () => {
+    const i = layers.indexOf(layer);
+    if (i !== -1) layers.splice(i, 1);
+  };
+}
+
+function getAction(key) {
+  let best = null;
+  for (const layer of layers) {
+    if (!layer.handlers[key]) continue;
+    if (!best || layer.priority > best.priority || (layer.priority === best.priority && layer.seq > best.seq)) best = layer;
+  }
+  return best ? best.handlers[key] : null;
+}
+
+const runAction = (key) => getAction(key)?.();
 
 // Whether the last thing the user touched was the mouse/touchscreen (as
 // opposed to the keyboard or a controller). Screens only move focus for
@@ -53,20 +67,47 @@ const actions = {
 // doesn't leave a stray selection highlight on some other row.
 let usingPointer = true;
 
-window.addEventListener('pointerdown', () => { usingPointer = true; }, true);
-window.addEventListener('keydown', () => { usingPointer = false; }, true);
-
 export const isUsingPointer = () => usingPointer;
 
-export function registerGamepadActions(partial) {
-  const previous = {};
-  for (const key of Object.keys(partial)) {
-    previous[key] = actions[key] ?? null;
-    actions[key] = partial[key];
+// "Pad nav" mode: on while the controller or arrow keys are in charge.
+// It switches the mouse off (base.css) so a resting cursor can't leave a
+// hover highlight on one button while A presses another, and it marks the
+// focused element with .pad-focus so the selection always shows. (After a
+// mouse click Chromium stops showing :focus-visible for focus() calls,
+// which left controller users with no visible selection at all.)
+function setPadNav(on) {
+  usingPointer = !on;
+  document.body.classList.toggle('pad-nav', on);
+  document.querySelectorAll('.pad-focus').forEach((el) => el.classList.remove('pad-focus'));
+  if (on && document.activeElement && document.activeElement !== document.body) {
+    document.activeElement.classList.add('pad-focus');
   }
-  return () => {
-    for (const key of Object.keys(previous)) actions[key] = previous[key];
-  };
+}
+
+document.addEventListener('focusin', (e) => {
+  if (!usingPointer) e.target.classList?.add('pad-focus');
+});
+document.addEventListener('focusout', (e) => {
+  e.target.classList?.remove('pad-focus');
+});
+
+// A real mouse movement (not a few pixels of jitter from a bumped desk)
+// hands control back to the mouse.
+let pointerTravel = 0;
+window.addEventListener('pointermove', (e) => {
+  if (usingPointer) return;
+  pointerTravel += Math.abs(e.movementX) + Math.abs(e.movementY);
+  if (pointerTravel > 12) {
+    pointerTravel = 0;
+    setPadNav(false);
+  }
+}, true);
+window.addEventListener('pointerdown', () => { if (!usingPointer) setPadNav(false); }, true);
+window.addEventListener('wheel', () => { if (!usingPointer) setPadNav(false); }, { capture: true, passive: true });
+
+function enterPadNav() {
+  pointerTravel = 0;
+  if (usingPointer) setPadNav(true);
 }
 
 function isFocusable(el) {
@@ -138,15 +179,40 @@ function findNextFocusable(current, direction) {
 }
 
 function moveFocus(direction) {
-  const next = findNextFocusable(document.activeElement, direction);
-  next?.focus();
+  const current = document.activeElement;
+  // On a slider, left/right change its value instead of leaving it.
+  if (current?.type === 'range' && (direction === 'left' || direction === 'right')) {
+    nudgeRange(current, direction === 'right' ? 1 : -1);
+    return;
+  }
+  const next = findNextFocusable(current, direction);
+  if (!next) return;
+  next.focus({ preventScroll: true });
+  next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+// Moves a range input by a twentieth of its span and fires 'input' the way
+// a drag would, so React's onChange sees it.
+function nudgeRange(el, sign) {
+  const min = Number(el.min || 0);
+  const max = Number(el.max || 100);
+  const next = Math.max(min, Math.min(max, Number(el.value) + sign * ((max - min) / 20)));
+  Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(el, String(next));
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
 function activateFocused() {
   const el = document.activeElement;
-  if (!el || el === document.body) return;
-  if (isTextEntry(el) && actions.onActivateInput) {
-    actions.onActivateInput(el);
+  // Nothing selected yet: A selects the first thing on screen.
+  if (!el || el === document.body) {
+    moveFocus('down');
+    return;
+  }
+  if (el.type === 'range') return;
+  const openKeyboard = getAction('onActivateInput');
+  if (isTextEntry(el) && openKeyboard) {
+    openKeyboard(el);
     return;
   }
   el.click();
@@ -168,12 +234,12 @@ function directionFromPad(pad) {
 function handleButtonDown(index) {
   switch (index) {
     case BUTTON.A: activateFocused(); break;
-    case BUTTON.B: actions.onBack?.(); break;
-    case BUTTON.X: actions.onX?.(); break;
-    case BUTTON.Y: actions.onY?.(); break;
-    case BUTTON.LB: actions.onPrev?.(); break;
-    case BUTTON.RB: actions.onNext?.(); break;
-    case BUTTON.START: actions.onStart?.(); break;
+    case BUTTON.B: runAction('onBack'); break;
+    case BUTTON.X: runAction('onX'); break;
+    case BUTTON.Y: runAction('onY'); break;
+    case BUTTON.LB: runAction('onPrev'); break;
+    case BUTTON.RB: runAction('onNext'); break;
+    case BUTTON.START: runAction('onStart'); break;
     default: break;
   }
 }
@@ -188,7 +254,7 @@ function pollButtons(pad) {
   const prev = previousButtons[pad.index] || [];
   pad.buttons.forEach((button, i) => {
     if (button.pressed && !prev[i]) {
-      usingPointer = false;
+      enterPadNav();
       handleButtonDown(i);
     }
   });
@@ -203,7 +269,7 @@ function pollDirectional(pad, timestamp) {
     return;
   }
   if (!state || state.direction !== direction) {
-    usingPointer = false;
+    enterPadNav();
     dpadState[pad.index] = { direction, since: timestamp, lastRepeat: timestamp };
     moveFocus(direction);
     return;
@@ -268,11 +334,14 @@ export function startGamepadNavigation() {
     const direction = KEY_DIRECTIONS[e.key];
     if (direction && !inText) {
       e.preventDefault();
+      enterPadNav();
       moveFocus(direction);
-    } else if (e.key === 'Escape' && !document.querySelector('.vkbd')) {
+    } else if (e.key === 'Tab') {
+      enterPadNav();
+    } else if (e.key === 'Escape') {
       e.preventDefault();
-      if (inText) document.activeElement.blur();
-      else actions.onBack?.();
+      if (inText && !document.querySelector('.vkbd')) document.activeElement.blur();
+      else runAction('onBack');
     }
   });
 

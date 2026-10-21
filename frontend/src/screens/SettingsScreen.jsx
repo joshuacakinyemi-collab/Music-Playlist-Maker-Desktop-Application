@@ -3,9 +3,12 @@ import { getSettings, setSettings } from '../adapters/settings-adapters.js';
 import { Menu, MenuRow } from '../components/Menu.jsx';
 import { useTheme } from '../ThemeContext.jsx';
 import PocketPlayerIcon from '../components/PocketPlayerIcon.jsx';
+import { DESIGNS, getDesign } from '../designs/index.js';
 
 function SettingsScreen({ mp3Mode, onToggleMp3Mode }) {
-  const { isDark, toggleMode, accentIndex, setAccent, ACCENTS, CUSTOM, customColor, setCustomColor, tintArt, toggleTintArt } = useTheme();
+  const { isDark, toggleMode, accentIndex, setAccent, ACCENTS, CUSTOM, customColor, setCustomColor, tintArt, toggleTintArt, playerDesign, setPlayerDesign } = useTheme();
+  const activeDesign = getDesign(playerDesign);
+  const { themeOptions } = activeDesign;
   const [apiKey, setApiKey] = useState('');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
@@ -41,54 +44,78 @@ function SettingsScreen({ mp3Mode, onToggleMp3Mode }) {
         />
       </Menu>
 
-      <Menu label="Appearance">
-        <MenuRow
-          icon={isDark ? '☾' : '☀'}
-          title="Dark Mode"
-          detail={isDark ? 'On' : 'Off'}
-          chevron={false}
-          onClick={toggleMode}
-          trailing={<span className={`switch${isDark ? ' on' : ''}`} aria-hidden="true" />}
-          aria-pressed={isDark}
-        />
-        <li className="menu-item swatch-row">
-          <span className="menu-icon" aria-hidden="true">◐</span>
-          <span className="menu-text"><span className="menu-title">Color</span></span>
-          <span className="swatches">
-            {ACCENTS.map((a, i) => (
-              <button
-                key={a.label}
-                type="button"
-                className={`swatch${i === accentIndex ? ' selected' : ''}`}
-                style={{ background: a.color }}
-                title={a.label}
-                aria-label={`${a.label} color`}
-                aria-pressed={i === accentIndex}
-                onClick={() => setAccent(i)}
-              />
-            ))}
-            {/* The last swatch is your own color: opens the system color picker. */}
-            <input
-              type="color"
-              className={`swatch swatch-custom${accentIndex === CUSTOM ? ' selected' : ''}`}
-              value={customColor}
-              title="Custom color"
-              aria-label="Custom color"
-              onClick={() => setCustomColor(customColor)}
-              onChange={(e) => setCustomColor(e.target.value)}
-            />
-          </span>
-        </li>
-        <MenuRow
-          icon="▣"
-          title="Tint Artwork"
-          detail={tintArt ? 'On — artwork shown in the theme color' : 'Off — artwork shown in its real colors'}
-          chevron={false}
-          onClick={toggleTintArt}
-          trailing={<span className={`switch${tintArt ? ' on' : ''}`} aria-hidden="true" />}
-          aria-pressed={tintArt}
-        />
+      <Menu label="Design">
+        {DESIGNS.map((d) => (
+          <MenuRow
+            key={d.id}
+            icon={d.id === activeDesign.id ? '●' : '○'}
+            title={d.label}
+            detail={d.description}
+            active={d.id === activeDesign.id}
+            chevron={false}
+            onClick={() => setPlayerDesign(d.id)}
+            aria-pressed={d.id === activeDesign.id}
+          />
+        ))}
       </Menu>
+
+      {/* Only the settings the active design actually uses. */}
+      {Object.values(themeOptions).some(Boolean) && (
+        <Menu label="Appearance">
+          {themeOptions.darkMode && (
+            <MenuRow
+              icon={isDark ? '☾' : '☀'}
+              title="Dark Mode"
+              detail={isDark ? 'On' : 'Off'}
+              chevron={false}
+              onClick={toggleMode}
+              trailing={<span className={`switch${isDark ? ' on' : ''}`} aria-hidden="true" />}
+              aria-pressed={isDark}
+            />
+          )}
+          {themeOptions.accent && (
+            <li className="menu-item swatch-row">
+              <span className="menu-icon" aria-hidden="true">◐</span>
+              <span className="menu-text"><span className="menu-title">Color</span></span>
+              <span className="swatches">
+                {ACCENTS.map((a, i) => (
+                  <button
+                    key={a.label}
+                    type="button"
+                    className={`swatch${i === accentIndex ? ' selected' : ''}`}
+                    style={{ background: a.color }}
+                    title={a.label}
+                    aria-label={`${a.label} color`}
+                    aria-pressed={i === accentIndex}
+                    onClick={() => setAccent(i)}
+                  />
+                ))}
+                {/* The last swatch is your own color: opens the system color picker. */}
+                <input
+                  type="color"
+                  className={`swatch swatch-custom${accentIndex === CUSTOM ? ' selected' : ''}`}
+                  value={customColor}
+                  title="Custom color"
+                  aria-label="Custom color"
+                  onClick={() => setCustomColor(customColor)}
+                  onChange={(e) => setCustomColor(e.target.value)}
+                />
+              </span>
+            </li>
+          )}
+          {themeOptions.tintArt && (
+            <MenuRow
+              icon="▣"
+              title="Tint Artwork"
+              detail={tintArt ? 'On — artwork shown in the theme color' : 'Off — artwork shown in its real colors'}
+              chevron={false}
+              onClick={toggleTintArt}
+              trailing={<span className={`switch${tintArt ? ' on' : ''}`} aria-hidden="true" />}
+              aria-pressed={tintArt}
+            />
+          )}
+        </Menu>
+      )}
 
       <form className="panel form" onSubmit={handleSave}>
         <label htmlFor="youtube-api-key-input">YouTube API key</label>

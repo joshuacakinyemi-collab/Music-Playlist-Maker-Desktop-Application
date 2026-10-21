@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import GamepadKeyboard from './components/GamepadKeyboard';
 import LibraryScreen from './screens/LibraryScreen';
 import PlaylistScreen from './screens/PlaylistScreen';
@@ -6,10 +6,9 @@ import AddSongScreen from './screens/AddSongScreen';
 import PlaylistFormScreen from './screens/PlaylistFormScreen';
 import ImportScreen from './screens/ImportScreen';
 import SettingsScreen from './screens/SettingsScreen';
-import NowPlaying from './player/NowPlaying';
-import MiniPlayer from './player/MiniPlayer';
 import { usePlayer } from './player/PlayerContext';
-import logo from './assets/logo.png';
+import { applyDesignStyles, getDesign } from './designs/index.js';
+import { useTheme } from './ThemeContext.jsx';
 import { isUsingPointer, registerGamepadActions } from './gamepad.js';
 
 // Navigation works like an mp3 player's menus: a stack of screens, where
@@ -29,6 +28,9 @@ const TITLES = {
 
 function App() {
   const player = usePlayer();
+  const { playerDesign } = useTheme();
+  const design = getDesign(playerDesign);
+  const { Shell, NowPlaying, MiniPlayer, screenClass } = design;
   const [stack, setStack] = useState([ROOT]);
   // Which way the screen slides in: forward (push) or back (pop).
   const [direction, setDirection] = useState('forward');
@@ -62,6 +64,12 @@ function App() {
     });
   };
 
+  // Jumps back to the screen at `index` in the stack (a breadcrumb click).
+  const jumpTo = (index) => {
+    setDirection('back');
+    setStack((s) => s.slice(0, index + 1));
+  };
+
   const goHome = () => {
     setDirection('back');
     setStack([ROOT]);
@@ -83,6 +91,10 @@ function App() {
 
   const openNowPlaying = () => open({ screen: 'nowPlaying' });
   const openQueue = () => player.playlist && open({ screen: 'playlist', playlist: player.playlist });
+  const toggleSettings = () => (top.screen === 'settings' ? pop() : open({ screen: 'settings' }));
+
+  // Before paint, so switching designs never flashes the old look.
+  useLayoutEffect(() => applyDesignStyles(design), [design]);
 
   // Move focus into each new screen so the controller's D-pad and the
   // keyboard always start from something on screen (skipped for mouse
@@ -101,7 +113,7 @@ function App() {
           if (canGoBack) pop();
           else if (mp3Mode) setMp3(false);
         },
-        onStart: () => (top.screen === 'settings' ? pop() : open({ screen: 'settings' })),
+        onStart: toggleSettings,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [stack, mp3Mode]
@@ -158,7 +170,7 @@ function App() {
       content = <SettingsScreen mp3Mode={mp3Mode} onToggleMp3Mode={() => setMp3(!mp3Mode)} />;
       break;
     case 'nowPlaying':
-      content = <NowPlaying onOpenQueue={openQueue} />;
+      content = <NowPlaying onOpenQueue={openQueue} onExit={canGoBack ? pop : goHome} />;
       break;
     default:
       content = (
@@ -171,76 +183,37 @@ function App() {
   }
 
   const titleOf = (e) => (e.screen === 'playlist' ? e.playlist.title : TITLES[e.screen]);
-  const title = titleOf(top);
-  // Shown like a DOS prompt: C:\PLAYLISTS\ROAD TRIP>
-  const path = `C:\\${stack.map(titleOf).join('\\')}>`;
+
+  // Everything a design's Shell needs to draw its frame and navigation.
+  const nav = {
+    stack,
+    titleOf,
+    canGoBack,
+    onBack: pop,
+    onJumpTo: jumpTo,
+    onOpen: open,
+    mp3Mode,
+    onSetMp3: setMp3,
+    settingsOpen: top.screen === 'settings',
+    onToggleSettings: toggleSettings,
+  };
 
   return (
-    <div className={`app${mp3Mode ? ' mp3-mode' : ''}`}>
-      <div className="titlebar">
-        <div className="titlebar-title">
-          <img className="titlebar-icon" src={logo} alt="" aria-hidden="true" />
-          <span className="titlebar-text">Playlist Maker</span>
-        </div>
-        <div className="winctl">
-          {mp3Mode && (
-            <button className="winbtn" title="Exit MP3 player mode" onClick={() => setMp3(false)}>&#x2922;</button>
-          )}
-          <button className="winbtn" title="Minimize" onClick={() => window.api.window.minimize()}>&#x2013;</button>
-          <button className="winbtn" title="Maximize" onClick={() => window.api.window.maximize()}>❐</button>
-          <button className="winbtn close" title="Close" onClick={() => window.api.window.close()}>&#x2715;</button>
-        </div>
-      </div>
-
-      <div className="device">
-        <div className="screen-header">
-          <button
-            type="button"
-            className="header-btn"
-            onClick={pop}
-            disabled={!canGoBack}
-            aria-label="Back"
-            title="Back"
-          >Esc</button>
-          <h1 className="screen-title" title={title}>
-            <span className="screen-path"><span>{path}</span></span>
-            <span className="cursor" aria-hidden="true" />
-          </h1>
-          <div className="header-right">
-            {mp3Mode ? (
-              <button type="button" className="header-btn" onClick={() => setMp3(false)} title="Back to normal mode" aria-label="Back to normal mode">Full</button>
-            ) : (
-              <button type="button" className="header-btn" onClick={() => setMp3(true)} title="MP3 Player Mode" aria-label="MP3 Player Mode">MP3</button>
-            )}
-            <button
-              type="button"
-              className={`header-btn${top.screen === 'settings' ? ' on' : ''}`}
-              onClick={() => (top.screen === 'settings' ? pop() : open({ screen: 'settings' }))}
-              title="Settings"
-              aria-label="Settings"
-            >Setup</button>
-          </div>
-        </div>
-
+    <Shell
+      nav={nav}
+      screen={
         <main
           ref={screenRef}
           key={`${stack.length}-${top.screen}-${top.playlist?.playlist_id || ''}`}
-          className={`screen slide-${direction}${top.screen === 'nowPlaying' ? ' screen--now-playing' : ''}`}
+          className={`screen slide-${direction}${top.screen === 'nowPlaying' ? ` ${screenClass}` : ''}`}
         >
           {content}
         </main>
-
-        {top.screen !== 'nowPlaying' && <MiniPlayer onOpen={openNowPlaying} />}
-
-        <footer className="keybar" aria-hidden="true">
-          <span><b>↑↓</b> Move</span>
-          <span><b>Enter</b> Select</span>
-          <span><b>Esc</b> Back</span>
-        </footer>
-      </div>
-
+      }
+      miniPlayer={top.screen !== 'nowPlaying' && <MiniPlayer onOpen={openNowPlaying} />}
+    >
       <GamepadKeyboard />
-    </div>
+    </Shell>
   );
 }
 

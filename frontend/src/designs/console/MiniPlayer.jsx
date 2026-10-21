@@ -1,4 +1,4 @@
-import { usePlayer } from './PlayerContext.jsx';
+import { usePlayer } from '../../player/PlayerContext.jsx';
 
 // The strip along the bottom of every screen except Now Playing: what's
 // playing, play/pause and skip, and a tap target that opens Now Playing.
