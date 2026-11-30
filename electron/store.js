@@ -5,6 +5,7 @@ const store = new Store({
   defaults: {
     settings: { youtubeApiKey: '' },
     playlists: [],
+    profile: null
   },
 });
 
@@ -58,6 +59,8 @@ module.exports.addPlaylist = (playlistData) => {
     playlist_id: crypto.randomUUID(),
     title: playlistData.title,
     description: playlistData.description || '',
+    // Who sent it, for playlists saved from a connected friend (null otherwise).
+    from: typeof playlistData.from === 'string' && playlistData.from.trim() ? playlistData.from.trim().slice(0, 30) : null,
     songs: (playlistData.songs || []).map((s) => ({
       song_id: crypto.randomUUID(),
       title: s.title,
@@ -120,3 +123,26 @@ module.exports.setSettings = (updates) => {
   store.set('settings', settings);
   return settings;
 };
+
+module.exports.getProfile = () => {
+  const profile = store.get('profile')
+  if (profile === null) {
+    const fresh = {
+      id: crypto.randomUUID(),
+      name: 'user',
+      avatar: null,
+    }
+
+    store.set('profile', fresh)
+    return fresh
+  }
+
+  return profile
+}
+
+module.exports.setProfile = (updates) => {
+  const current = store.get('profile')
+  const profile = { ...current, ...updates, id: current.id }
+  store.set('profile', profile)
+  return profile
+}

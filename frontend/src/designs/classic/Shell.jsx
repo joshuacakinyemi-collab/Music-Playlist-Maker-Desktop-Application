@@ -1,5 +1,6 @@
 import logo from '../../assets/logo.png';
-import { BackIcon, NowPlayingIcon, PlaylistIcon, PlusIcon, ImportIcon, SettingsIcon } from './icons.jsx';
+import { useShare } from '../../share/ShareContext.jsx';
+import { BackIcon, NowPlayingIcon, PlaylistIcon, PlusIcon, SettingsIcon, ShareIcon } from './icons.jsx';
 
 // The classic design's window, laid out like Windows Media Player's
 // library: a dark title bar, a breadcrumb bar with a round Back button, a
@@ -9,12 +10,13 @@ function Shell({ nav, screen, miniPlayer, children }) {
   const { stack, titleOf, canGoBack, onBack, onJumpTo, onOpen, mp3Mode, onSetMp3, settingsOpen, onToggleSettings } = nav;
   const top = stack[stack.length - 1];
   const nowPlaying = top.screen === 'nowPlaying';
+  const share = useShare();
 
   const paneItems = [
     { screen: 'library', label: 'Playlists', icon: <PlaylistIcon /> },
     { screen: 'nowPlaying', label: 'Now Playing', icon: <NowPlayingIcon /> },
     { screen: 'newPlaylist', label: 'New Playlist', icon: <PlusIcon /> },
-    { screen: 'import', label: 'Import', icon: <ImportIcon /> },
+    { screen: 'share', label: 'Share', icon: <ShareIcon /> },
     { screen: 'settings', label: 'Settings', icon: <SettingsIcon /> },
   ];
 
@@ -78,6 +80,13 @@ function Shell({ nav, screen, miniPlayer, children }) {
               >
                 {item.icon}
                 <span>{item.label}</span>
+                {/* Share tab: a dot while connected, a count of playlists waiting. */}
+                {item.screen === 'share' && share.unread > 0 && (
+                  <span className="wmp-badge" aria-label={`${share.unread} new`}>{share.unread}</span>
+                )}
+                {item.screen === 'share' && share.connected && !share.unread && (
+                  <span className="live-dot" title={`Connected to ${share.friend.name}`} />
+                )}
               </button>
             ))}
           </nav>

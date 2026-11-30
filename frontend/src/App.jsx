@@ -4,8 +4,9 @@ import LibraryScreen from './screens/LibraryScreen';
 import PlaylistScreen from './screens/PlaylistScreen';
 import AddSongScreen from './screens/AddSongScreen';
 import PlaylistFormScreen from './screens/PlaylistFormScreen';
-import ImportScreen from './screens/ImportScreen';
 import SettingsScreen from './screens/SettingsScreen';
+import ProfileScreen from './screens/ProfileScreen';
+import ShareScreen from './screens/ShareScreen';
 import { usePlayer } from './player/PlayerContext';
 import { applyDesignStyles, getDesign } from './designs/index.js';
 import { useTheme } from './ThemeContext.jsx';
@@ -21,8 +22,9 @@ const TITLES = {
   addSong: 'Add Song',
   newPlaylist: 'New Playlist',
   editPlaylist: 'Edit Playlist',
-  import: 'Import Playlist',
   settings: 'Settings',
+  profile: 'Profile',
+  share: 'Share',
   nowPlaying: 'Now Playing',
 };
 
@@ -129,6 +131,7 @@ function App() {
           onEdit={() => push({ screen: 'editPlaylist', playlist: top.playlist })}
           onDeleted={goHome}
           onOpenNowPlaying={openNowPlaying}
+          onOpenShare={() => open({ screen: 'share' })}
         />
       );
       break;
@@ -156,18 +159,25 @@ function App() {
         />
       );
       break;
-    case 'import':
+    case 'settings':
       content = (
-        <ImportScreen
-          onImported={(imported) => {
-            setDirection('forward');
-            setStack([ROOT, { screen: 'playlist', playlist: imported }]);
-          }}
+        <SettingsScreen
+          mp3Mode={mp3Mode}
+          onToggleMp3Mode={() => setMp3(!mp3Mode)}
+          onOpenProfile={() => push({ screen: 'profile' })}
         />
       );
       break;
-    case 'settings':
-      content = <SettingsScreen mp3Mode={mp3Mode} onToggleMp3Mode={() => setMp3(!mp3Mode)} />;
+    case 'profile':
+      content = <ProfileScreen />;
+      break;
+    case 'share':
+      content = (
+        <ShareScreen
+          onOpenPlaylist={(pl) => push({ screen: 'playlist', playlist: pl })}
+          onOpenProfile={() => push({ screen: 'profile' })}
+        />
+      );
       break;
     case 'nowPlaying':
       content = <NowPlaying onOpenQueue={openQueue} onExit={canGoBack ? pop : goHome} />;
@@ -177,7 +187,7 @@ function App() {
         <LibraryScreen
           onOpenPlaylist={(pl) => push({ screen: 'playlist', playlist: pl })}
           onNewPlaylist={() => push({ screen: 'newPlaylist' })}
-          onImport={() => push({ screen: 'import' })}
+          onShare={() => open({ screen: 'share' })}
         />
       );
   }

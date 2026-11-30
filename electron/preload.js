@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('api', {
     update: (playlist_id, updates) => invoke('playlists:update', { playlist_id, updates }),
     delete: (playlist_id) => invoke('playlists:delete', { playlist_id }),
     export: (playlist_id) => invoke('playlists:export', { playlist_id }),
-    import: (code) => invoke('playlists:import', { code }),
+    import: (code, from) => invoke('playlists:import', { code, from }),
   },
   songs: {
     list: (playlist_id) => invoke('songs:list', { playlist_id }),
@@ -21,6 +21,14 @@ contextBridge.exposeInMainWorld('api', {
   },
   youtube: {
     search: (title, author) => invoke('youtube:search', { title, author }),
+  },
+  profile: {
+    get: () => invoke('profile:get'),
+    set: (updates) => invoke('profile:set', updates),
+  },
+  lan: {
+    start: (port) => invoke('lan:start', { port }),
+    stop: () => invoke('lan:stop'),
   },
   settings: {
     get: () => invoke('settings:get'),

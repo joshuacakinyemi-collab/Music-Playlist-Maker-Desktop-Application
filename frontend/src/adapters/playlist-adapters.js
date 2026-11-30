@@ -20,6 +20,7 @@ export const exportPlaylist = async (playlist_id) => {
   return call(() => window.api.playlists.export(playlist_id));
 };
 
-export const importPlaylist = async (code) => {
-  return call(() => window.api.playlists.import(code));
+// `from`: the friend's name when it was sent over a connection (optional).
+export const importPlaylist = async (code, from) => {
+  return call(() => window.api.playlists.import(code, from));
 };

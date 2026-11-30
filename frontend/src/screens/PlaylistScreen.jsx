@@ -3,11 +3,14 @@ import { fetchAllSongs, updateSong, deleteSong } from '../adapters/song-adapters
 import { deletePlaylist, exportPlaylist } from '../adapters/playlist-adapters.js';
 import { Menu, MenuRow } from '../components/Menu.jsx';
 import { usePlayer } from '../player/PlayerContext.jsx';
+import { useShare } from '../share/ShareContext.jsx';
 
 // One playlist: its tracks (tap one to play from there) and everything you
 // can do to it. Opening a playlist that isn't already playing starts it.
-function PlaylistScreen({ playlist, onAddSong, onEdit, onDeleted, onOpenNowPlaying }) {
+function PlaylistScreen({ playlist, onAddSong, onEdit, onDeleted, onOpenNowPlaying, onOpenShare }) {
   const player = usePlayer();
+  const share = useShare();
+  const sendState = share.connected && share.sendStatus[playlist.playlist_id];
   const [songs, setSongs] = useState(null);
   const [error, setError] = useState(null);
   const [editingId, setEditingId] = useState(null);
@@ -94,6 +97,7 @@ function PlaylistScreen({ playlist, onAddSong, onEdit, onDeleted, onOpenNowPlayi
         </div>
         <div className="playlist-info">
           <h2>{playlist.title}</h2>
+          {playlist.from && <p className="playlist-from">Shared by {playlist.from}</p>}
           {playlist.description && <p className="muted">{playlist.description}</p>}
           <p className="muted small">{songs.length} {songs.length === 1 ? 'song' : 'songs'}</p>
         </div>
@@ -112,7 +116,17 @@ function PlaylistScreen({ playlist, onAddSong, onEdit, onDeleted, onOpenNowPlayi
         >⇄ Shuffle</button>
         <button type="button" className="pill" onClick={onAddSong}>+ Add Song</button>
         <button type="button" className="pill" onClick={onEdit}>✎ Edit</button>
-        <button type="button" className="pill" onClick={handleShare}>⤴ Share</button>
+        {share.connected ? (
+          <button
+            type="button"
+            className="pill"
+            disabled={sendState === 'sending'}
+            onClick={() => share.sendPlaylist({ ...playlist, songs })}
+          >
+            {sendState === 'sending' ? 'Sending…' : sendState === 'sent' ? `✓ Sent to ${share.friend.name}` : `⇪ Send to ${share.friend.name}`}
+          </button>
+        ) : null}
+        <button type="button" className="pill" onClick={handleShare}>⤴ Share Code</button>
         <button
           type="button"
           className={`pill danger${confirmDelete ? ' confirm' : ''}`}
@@ -127,6 +141,9 @@ function PlaylistScreen({ playlist, onAddSong, onEdit, onDeleted, onOpenNowPlayi
           <input id="share-code" type="text" readOnly value={shareCode} onFocus={(e) => e.target.select()} />
           <div className="panel-actions">
             <button type="button" className="pill primary" onClick={handleCopy}>{copied ? '✓ Copied' : 'Copy'}</button>
+            {!share.connected && onOpenShare && (
+              <button type="button" className="pill" onClick={onOpenShare}>Send to a friend instead</button>
+            )}
             <button type="button" className="pill" onClick={() => setShareCode(null)}>Close</button>
           </div>
         </div>

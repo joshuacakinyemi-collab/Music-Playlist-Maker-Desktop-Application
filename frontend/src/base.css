@@ -21,3 +21,35 @@ body.pad-nav #root {
 body.pad-nav {
   cursor: none;
 }
+
+/* Profile picture (ProfileScreen). Uses the design's accent color when it
+   has one, so it fits every design. */
+.profile-avatar-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.profile-avatar {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid var(--accent, currentColor);
+}
+
+.profile-avatar-empty {
+  display: grid;
+  place-items: center;
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--accent, currentColor);
+}
+
+.profile-avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -116,3 +116,11 @@ export const SettingsIcon = (p) => (
     <path d="M6.9 1h2.2l.4 1.9 1.3.6 1.7-1 1.6 1.6-1 1.7.6 1.3 1.9.4v2.2l-1.9.4-.6 1.3 1 1.7-1.6 1.6-1.7-1-1.3.6-.4 1.9H6.9l-.4-1.9-1.3-.6-1.7 1-1.6-1.6 1-1.7-.6-1.3L1 9.1V6.9l1.9-.4.6-1.3-1-1.7 1.6-1.6 1.7 1 1.3-.6zM8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z" fillRule="evenodd" />
   </Svg>
 );
+
+// Two arrows passing each other: send and receive.
+export const ShareIcon = (p) => (
+  <Svg {...p} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M2 5h10.5M10 2.5L12.5 5 10 7.5" />
+    <path d="M14 11H3.5M6 8.5L3.5 11 6 13.5" />
+  </Svg>
+);

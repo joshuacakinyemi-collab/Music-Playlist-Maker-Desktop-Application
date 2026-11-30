@@ -1,3 +1,4 @@
+const os = require('os');
 const path = require('path');
 const { app, BrowserWindow, ipcMain } = require('electron');
 
@@ -5,6 +6,7 @@ const store = require('./store');
 const { searchYouTube } = require('./youtube');
 const { encodePlaylist, decodeCode } = require('./share');
 const { startStaticServer } = require('./staticServer');
+const lanServer = require('./lanServer');
 
 const MIN_APP_WIDTH = 360;
 const MIN_APP_HEIGHT = 420;
@@ -62,6 +64,9 @@ app.whenReady().then(createWindow);
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
+// Never leave the Same Wi-Fi server running after the app closes.
+app.on('will-quit', () => lanServer.stop());
 
 app.on('activate', () => {
   if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -128,9 +133,9 @@ ipcMain.handle('playlists:export', (event, { playlist_id }) => {
   return encodePlaylist(playlist);
 });
 
-ipcMain.handle('playlists:import', (event, { code }) => {
+ipcMain.handle('playlists:import', (event, { code, from }) => {
   const payload = decodeCode(code);
-  return store.addPlaylist(payload);
+  return store.addPlaylist({ ...payload, from });
 });
 
 // ====================================
@@ -188,7 +193,45 @@ ipcMain.handle('youtube:search', async (event, { title, author }) => {
 
 ipcMain.handle('settings:get', () => store.getSettings());
 ipcMain.handle('settings:set', (event, updates) => store.setSettings(updates));
+ipcMain.handle('profile:get', () => store.getProfile())
+ipcMain.handle('profile:set', (event, updates) => {
+  const nameOk = (typeof updates.name === 'string' && 1 <= updates.name.trim().length && updates.name.trim().length <= 30)
+  if (!nameOk) throw new Error('Name must be within 1-30 letter')
+  const avatarOk = updates.avatar === null || (typeof updates.avatar === 'string' && updates.avatar.startsWith('data:image/') && updates.avatar.length < 100000)
+  if (!avatarOk) throw new Error('image file is wrong')
+
+  return store.setProfile(updates)
+})
 // Synchronous read so the theme can be applied before the first paint.
 ipcMain.on('settings:getSync', (event) => {
   event.returnValue = store.getSettings();
 });
+
+// ====================================
+// IPC: Same Wi-Fi connect
+// ====================================
+
+// This computer's address on the local network (like 192.168.1.42).
+// Home networks use 192.168.x.x, schools and offices often 10.x.x.x or
+// 172.16–31.x.x, so prefer those over anything else (VPNs, etc).
+function getLanIp() {
+  const isPrivate = (ip) =>
+    ip.startsWith('192.168.') || ip.startsWith('10.') || /^172\.(1[6-9]|2\d|3[01])\./.test(ip);
+
+  const candidates = Object.values(os.networkInterfaces())
+    .flat()
+    .filter((net) => net && net.family === 'IPv4' && !net.internal)
+    .map((net) => net.address);
+
+  return candidates.find(isPrivate) || candidates[0] || null;
+}
+
+ipcMain.handle('lan:start', async (event, { port }) => {
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid port.');
+  const ip = getLanIp();
+  if (!ip) throw new Error("You're not connected to a network.");
+  await lanServer.start(port);
+  return { ip, port };
+});
+
+ipcMain.handle('lan:stop', () => lanServer.stop());

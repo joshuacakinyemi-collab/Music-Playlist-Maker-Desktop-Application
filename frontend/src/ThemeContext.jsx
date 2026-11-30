@@ -52,9 +52,9 @@ const loadSavedTheme = () => {
     isDark: mode !== 'light', // default dark
     accentIndex: accent === CUSTOM || ACCENTS[accent] ? accent : 4, // default blue
     customColor: isHex(saved.themeCustomColor) ? saved.themeCustomColor : DEFAULT_CUSTOM,
-    tintArt: saved.themeTintArt !== false, // default on
-    // An id from designs/index.js; App falls back to the default if unknown.
-    playerDesign: typeof saved.playerDesign === 'string' ? saved.playerDesign : 'console',
+    // An id from designs/index.js; App falls back to the default if unknown
+    // (so anyone who had the old Console design saved gets the new default).
+    playerDesign: typeof saved.playerDesign === 'string' ? saved.playerDesign : 'classic',
   };
 };
 
@@ -67,7 +67,6 @@ export function ThemeProvider({ children }) {
   const [isDark, setIsDark] = useState(initialTheme.isDark);
   const [accentIndex, setAccentIndex] = useState(initialTheme.accentIndex);
   const [customColor, setCustomColorState] = useState(initialTheme.customColor);
-  const [tintArt, setTintArt] = useState(initialTheme.tintArt);
   const [playerDesign, setPlayerDesignState] = useState(initialTheme.playerDesign);
   const saveTimerRef = useRef(null);
 
@@ -81,8 +80,7 @@ export function ThemeProvider({ children }) {
     // Text drawn on top of the accent (the selection bar).
     root.setProperty('--on-accent', accent.ink);
     document.body.classList.toggle('light', !isDark);
-    document.body.classList.toggle('art-natural', !tintArt);
-  }, [accent.color, isDark, tintArt]);
+  }, [accent.color, isDark]);
 
   const toggleMode = () => {
     const next = !isDark;
@@ -105,12 +103,6 @@ export function ThemeProvider({ children }) {
     saveTimerRef.current = setTimeout(() => saveTheme({ themeAccent: CUSTOM, themeCustomColor: hex }), 300);
   };
 
-  const toggleTintArt = () => {
-    const next = !tintArt;
-    setTintArt(next);
-    saveTheme({ themeTintArt: next });
-  };
-
   const setPlayerDesign = (id) => {
     setPlayerDesignState(id);
     saveTheme({ playerDesign: id });
@@ -127,8 +119,6 @@ export function ThemeProvider({ children }) {
         CUSTOM,
         customColor,
         setCustomColor,
-        tintArt,
-        toggleTintArt,
         playerDesign,
         setPlayerDesign,
         accent,

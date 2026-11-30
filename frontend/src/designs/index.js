@@ -1,32 +1,14 @@
-import ConsoleShell from './console/Shell.jsx';
-import ConsoleNowPlaying from './console/NowPlaying.jsx';
-import ConsoleMiniPlayer from './console/MiniPlayer.jsx';
-import consoleCss from './console/console.css?inline';
 import ClassicShell from './classic/Shell.jsx';
 import ClassicNowPlaying from './classic/NowPlaying.jsx';
 import ClassicMiniPlayer from './classic/MiniPlayer.jsx';
 import classicCss from './classic/classic.css?inline';
 
-// Every design the user can pick in Settings. A design is the whole look
-// of the app: its window frame (Shell), Now Playing screen, mini player
-// and its own stylesheet. Each lives in its own folder and never shares
-// styles with another — only the active design's stylesheet is on the
-// page. The screens themselves (library, playlist, forms) are shared and
-// each design styles them. To add a design, make a folder beside these
-// and list it here.
+// The app's look: its window frame (Shell), Now Playing screen, mini
+// player and stylesheet. The screens themselves (library, playlist, forms)
+// are shared and the design styles them. There's one design now (the
+// glossy media player); to add another, make a folder beside classic/,
+// list it here, and bring back a picker in Settings.
 export const DESIGNS = [
-  {
-    id: 'console',
-    label: 'Console',
-    description: 'Text-mode terminal',
-    Shell: ConsoleShell,
-    NowPlaying: ConsoleNowPlaying,
-    MiniPlayer: ConsoleMiniPlayer,
-    css: consoleCss,
-    screenClass: 'screen--now-playing',
-    // Which Appearance settings this design responds to.
-    themeOptions: { darkMode: true, accent: true, tintArt: true },
-  },
   {
     id: 'classic',
     label: 'Classic Media Player',
@@ -36,11 +18,10 @@ export const DESIGNS = [
     MiniPlayer: ClassicMiniPlayer,
     css: classicCss,
     screenClass: 'screen--wmp',
-    themeOptions: { darkMode: true, accent: true, tintArt: false },
   },
 ];
 
-export const DEFAULT_DESIGN = 'console';
+export const DEFAULT_DESIGN = 'classic';
 
 export const getDesign = (id) =>
   DESIGNS.find((d) => d.id === id) || DESIGNS.find((d) => d.id === DEFAULT_DESIGN);
